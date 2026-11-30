@@ -19,6 +19,13 @@ class HomeController extends GetxController {
   final selectedCategory = 'Semua'.obs;
   final favoriteIds = <String>{}.obs;
 
+  final searchQuery = ''.obs;
+  final appliedQuery = ''.obs;
+  final sortBy = 'default'.obs;
+  final searchController = TextEditingController();
+
+  static const searchDebounce = Duration(milliseconds: 300);
+
   CartController get cartController => Get.find<CartController>();
   int get cartCount => cartController.totalItemCount;
 
@@ -95,8 +102,19 @@ class HomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    debounce(
+      searchQuery,
+      (String value) => appliedQuery.value = value.trim().toLowerCase(),
+      time: searchDebounce,
+    );
     favoriteIds.addAll(_productRepository.getWishlist().map((e) => e.id));
     fetchProducts();
+  }
+
+  @override
+  void onClose() {
+    searchController.dispose();
+    super.onClose();
   }
 
   Future<void> fetchProducts() async {
@@ -135,19 +153,66 @@ class HomeController extends GetxController {
   }
 
   List<ProductModel> get filteredProducts {
-    if (selectedCategory.value == 'Semua') {
-      return products;
+    var result = products.toList();
+
+    if (selectedCategory.value != 'Semua') {
+      result = result
+          .where((item) => item.category == selectedCategory.value)
+          .toList();
     }
-    return products
-        .where((item) => item.category == selectedCategory.value)
-        .toList();
+
+    final query = appliedQuery.value;
+    if (query.isNotEmpty) {
+      result = result
+          .where(
+            (item) =>
+                item.name.toLowerCase().contains(query) ||
+                item.description.toLowerCase().contains(query),
+          )
+          .toList();
+    }
+
+    switch (sortBy.value) {
+      case 'price_low':
+        result.sort((a, b) => a.price.compareTo(b.price));
+      case 'price_high':
+        result.sort((a, b) => b.price.compareTo(a.price));
+      case 'rating':
+        result.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+
+    return result;
   }
 
   void changeCategory(String category) {
     selectedCategory.value = category;
   }
 
-  void addToCart(ProductModel product) => cartController.addItem(product);
+  void onSearchChanged(String value) {
+    searchQuery.value = value;
+  }
+
+  void clearSearch() {
+    searchController.clear();
+    searchQuery.value = '';
+    appliedQuery.value = '';
+  }
+
+  void setSortBy(String option) {
+    sortBy.value = option;
+  }
+
+  void resetFilters() {
+    clearSearch();
+    selectedCategory.value = 'Semua';
+    sortBy.value = 'default';
+  }
+
+  void addToCart(
+    ProductModel product, {
+    String size = '42',
+    int quantity = 1,
+  }) => cartController.addItem(product, size: size, quantity: quantity);
 
   Future<void> toggleFavorite(String productId) async {
     final product = products.firstWhereOrNull((p) => p.id == productId);

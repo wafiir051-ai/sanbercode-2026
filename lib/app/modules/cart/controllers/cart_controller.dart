@@ -18,6 +18,7 @@ class CartController extends GetxController {
           : null);
 
   final items = <CartItemModel>[].obs;
+  final deselectedItemIds = <String>{}.obs;
 
   static const double taxRate = 0.11;
   static const int freeShippingThreshold = 2000000;
@@ -29,9 +30,25 @@ class CartController extends GetxController {
     items.assignAll(_ds?.getCartItems() ?? const []);
   }
 
+  Set<String> get selectedItemIds => items
+      .map((i) => i.id)
+      .where((id) => !deselectedItemIds.contains(id))
+      .toSet();
+
+  List<CartItemModel> get selectedItems =>
+      items.where((i) => !deselectedItemIds.contains(i.id)).toList();
+
+  bool isSelected(String id) => !deselectedItemIds.contains(id);
+
+  bool get isAllSelected =>
+      items.isNotEmpty && selectedItems.length == items.length;
+
+  int get selectedItemCount =>
+      selectedItems.fold(0, (sum, i) => sum + i.quantity);
+
   int get totalItemCount => items.fold(0, (sum, i) => sum + i.quantity);
 
-  int get subtotal => items.fold(0, (sum, i) => sum + i.subtotal);
+  int get subtotal => selectedItems.fold(0, (sum, i) => sum + i.subtotal);
 
   int get tax => (subtotal * taxRate).round();
 
@@ -41,6 +58,21 @@ class CartController extends GetxController {
   }
 
   int get totalAmount => subtotal + tax + shippingFee;
+
+  void toggleSelectItem(String id) {
+    if (deselectedItemIds.contains(id)) {
+      deselectedItemIds.remove(id);
+    } else {
+      deselectedItemIds.add(id);
+    }
+  }
+
+  void toggleSelectAll(bool? selectAll) {
+    deselectedItemIds.clear();
+    if (selectAll != true) {
+      deselectedItemIds.addAll(items.map((i) => i.id));
+    }
+  }
 
   void addItem(ProductModel product, {int quantity = 1, String size = '42'}) {
     addItemAsync(product, quantity: quantity, size: size);
@@ -101,11 +133,25 @@ class CartController extends GetxController {
 
   void removeItem(String id) {
     items.removeWhere((i) => i.id == id);
+    deselectedItemIds.remove(id);
     _ds?.removeCartItem(id);
+  }
+
+  Future<void> removeSelectedItemsAsync() async {
+    if (isAllSelected) {
+      await clearCartAsync();
+      return;
+    }
+    final idsToRemove = selectedItems.map((i) => i.id).toList();
+    items.removeWhere((i) => idsToRemove.contains(i.id));
+    for (final id in idsToRemove) {
+      await _ds?.removeCartItem(id);
+    }
   }
 
   Future<void> clearCartAsync() async {
     items.clear();
+    deselectedItemIds.clear();
     await _ds?.clearCart();
   }
 }

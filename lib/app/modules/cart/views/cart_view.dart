@@ -33,6 +33,7 @@ class CartView extends GetView<CartController> {
         }
         return Column(
           children: [
+            _SelectAllBar(controller: controller),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.all(16),
@@ -50,6 +51,35 @@ class CartView extends GetView<CartController> {
   }
 }
 
+class _SelectAllBar extends StatelessWidget {
+  final CartController controller;
+  const _SelectAllBar({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Row(
+          children: [
+            Checkbox(
+              value: controller.isAllSelected,
+              onChanged: controller.toggleSelectAll,
+              activeColor: AppColors.primary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Text('Pilih Semua (${controller.items.length})'),
+            const Spacer(),
+            Text('${controller.selectedItems.length} dipilih'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CartItemTile extends GetView<CartController> {
   final CartItemModel item;
   const _CartItemTile({required this.item});
@@ -62,6 +92,18 @@ class _CartItemTile extends GetView<CartController> {
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
+            Obx(
+              () => Checkbox(
+                value: controller.isSelected(item.id),
+                onChanged: (_) => controller.toggleSelectItem(item.id),
+                activeColor: AppColors.primary,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Image.network(
@@ -103,7 +145,9 @@ class _CartItemTile extends GetView<CartController> {
                     children: [
                       _stepperButton(
                         Icons.remove_rounded,
-                        () => controller.decreaseQuantity(item.id),
+                        () => item.quantity <= 1
+                            ? _confirmDelete()
+                            : controller.decreaseQuantity(item.id),
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -150,24 +194,20 @@ class _CartItemTile extends GetView<CartController> {
   }
 
   void _confirmDelete() {
-    Get.dialog(
-      AlertDialog(
-        title: const Text('Hapus barang?'),
-        content: Text('${item.product.name} akan dihapus dari keranjang.'),
-        actions: [
-          TextButton(onPressed: Get.back, child: const Text('Batal')),
-          TextButton(
-            onPressed: () {
-              controller.removeItem(item.id);
-              Get.back();
-            },
-            child: const Text(
-              'Hapus',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+    Get.defaultDialog(
+      title: 'Hapus dari Keranjang?',
+      middleText:
+          'Apakah kamu yakin ingin menghapus ${item.product.name} '
+          '(Ukuran ${item.selectedSize})?',
+      textCancel: 'Batal',
+      textConfirm: 'Ya, Hapus',
+      confirmTextColor: Colors.white,
+      buttonColor: AppColors.error,
+      radius: 12,
+      onConfirm: () {
+        controller.removeItem(item.id);
+        Get.back();
+      },
     );
   }
 }
@@ -178,45 +218,54 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          boxShadow: [
-            BoxShadow(blurRadius: 10, color: Colors.black.withAlpha(30)),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _row('Subtotal', formatRupiah(controller.subtotal)),
-            _row('PPN 11%', formatRupiah(controller.tax)),
-            _row(
-              'Ongkos Kirim',
-              controller.shippingFee == 0
-                  ? 'Gratis'
-                  : formatRupiah(controller.shippingFee),
-            ),
-            const Divider(),
-            _row(
-              'Total Pembayaran',
-              formatRupiah(controller.totalAmount),
-              bold: true,
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => Get.toNamed(Routes.CHECKOUT),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+    return Obx(() {
+      final hasSelection = controller.selectedItems.isNotEmpty;
+      return SafeArea(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            boxShadow: [
+              BoxShadow(blurRadius: 10, color: Colors.black.withAlpha(30)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _row('Subtotal', formatRupiah(controller.subtotal)),
+              _row('PPN 11%', formatRupiah(controller.tax)),
+              _row(
+                'Ongkos Kirim',
+                controller.shippingFee == 0
+                    ? 'Gratis'
+                    : formatRupiah(controller.shippingFee),
               ),
-              child: const Text('Lanjut ke Pengiriman (Checkout)'),
-            ),
-          ],
+              const Divider(),
+              _row(
+                'Total Pembayaran',
+                formatRupiah(controller.totalAmount),
+                bold: true,
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: hasSelection
+                    ? () => Get.toNamed(Routes.CHECKOUT)
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(
+                  hasSelection
+                      ? 'Lanjut ke Checkout (${controller.selectedItemCount})'
+                      : 'Pilih Item untuk Checkout',
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget _row(String label, String value, {bool bold = false}) {

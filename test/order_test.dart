@@ -67,20 +67,23 @@ void main() {
     expect(result.items, isEmpty);
   });
 
-  test('pesanan terurut terbaru dan bisa difilter berdasarkan status', () async {
-    final auth = Get.put<AuthService>(AuthService());
-    auth.currentUserId.value = 'user-1';
-    final controller = Get.put<OrdersController>(_FakeOrdersController());
-    await Future<void>.delayed(Duration.zero);
+  test(
+    'pesanan terurut terbaru dan bisa difilter berdasarkan status',
+    () async {
+      final auth = Get.put<AuthService>(AuthService());
+      auth.currentUserId.value = 'user-1';
+      final controller = Get.put<OrdersController>(_FakeOrdersController());
+      await Future<void>.delayed(Duration.zero);
 
-    expect(controller.orders.map((o) => o.id), ['baru', 'lama']);
-    controller.selectStatus('Selesai');
-    expect(controller.filteredOrders.single.id, 'lama');
-    controller.selectStatus('Diproses');
-    expect(controller.filteredOrders, isEmpty);
+      expect(controller.orders.map((o) => o.id), ['baru', 'lama']);
+      controller.selectStatus('Selesai');
+      expect(controller.filteredOrders.single.id, 'lama');
+      controller.selectStatus('Diproses');
+      expect(controller.filteredOrders, isEmpty);
 
-    auth.currentUserId.value = '';
-    await Future<void>.delayed(Duration.zero);
-    expect(controller.orders, isEmpty);
-  });
+      auth.currentUserId.value = '';
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.orders, isEmpty);
+    },
+  );
 }

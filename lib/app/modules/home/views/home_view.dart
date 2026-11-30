@@ -3,8 +3,10 @@ import 'package:get/get.dart';
 
 import 'package:e_commerce_smk/app/core/services/auth_service.dart';
 import 'package:e_commerce_smk/app/core/theme/app_colors.dart';
+import 'package:e_commerce_smk/app/data/models/product_model.dart';
 import 'package:e_commerce_smk/app/modules/home/controllers/home_controller.dart';
 import 'package:e_commerce_smk/app/data/local/storage_service.dart';
+import 'package:e_commerce_smk/app/utils/currency.dart';
 import 'package:e_commerce_smk/app/modules/home/views/components/product_card.dart';
 import 'package:e_commerce_smk/app/modules/home/views/components/promo_banner.dart';
 import 'package:e_commerce_smk/app/modules/home/widgets/product_card_shimmer.dart';
@@ -24,6 +26,212 @@ class HomeView extends GetView<HomeController> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+    );
+  }
+
+  void _showFilterSortBottomSheet(BuildContext context) {
+    const options = [
+      ('default', 'Paling Sesuai'),
+      ('price_low', 'Harga: Terendah ke Tertinggi'),
+      ('price_high', 'Harga: Tertinggi ke Terendah'),
+      ('rating', 'Rating Tertinggi'),
+    ];
+    var selected = controller.sortBy.value;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Urutkan Produk',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final option in options)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(option.$2),
+                        trailing: selected == option.$1
+                            ? const Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.primary,
+                              )
+                            : const Icon(Icons.circle_outlined),
+                        onTap: () => setState(() => selected = option.$1),
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              controller.setSortBy('default');
+                              Navigator.of(sheetContext).pop();
+                            },
+                            child: const Text('Reset'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () {
+                              controller.setSortBy(selected);
+                              Navigator.of(sheetContext).pop();
+                            },
+                            child: const Text('Terapkan Filter'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showQuickSizeBottomSheet(BuildContext context, ProductModel product) {
+    const sizes = ['39', '40', '41', '42', '43', '44'];
+    var selectedSize = '42';
+    var quantity = 1;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      product.formattedPrice,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Pilih Ukuran',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final size in sizes)
+                          ChoiceChip(
+                            label: Text(size),
+                            showCheckmark: false,
+                            selected: selectedSize == size,
+                            selectedColor: AppColors.primary,
+                            labelStyle: TextStyle(
+                              color: selectedSize == size ? Colors.white : null,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => selectedSize = size),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Text(
+                          'Jumlah',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          onPressed: quantity > 1
+                              ? () => setState(() => quantity--)
+                              : null,
+                          icon: const Icon(Icons.remove_circle_outline_rounded),
+                        ),
+                        Text(
+                          '$quantity',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => setState(() => quantity++),
+                          icon: const Icon(Icons.add_circle_outline_rounded),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Subtotal'),
+                        Text(
+                          formatRupiah(product.price * quantity),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          controller.addToCart(
+                            product,
+                            size: selectedSize,
+                            quantity: quantity,
+                          );
+                          Navigator.of(sheetContext).pop();
+                        },
+                        child: const Text('Tambah ke Keranjang'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -49,22 +257,26 @@ class HomeView extends GetView<HomeController> {
               ),
             ),
             const SizedBox(width: 10),
-            RichText(
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: isDark
-                      ? AppColors.darkTextPrimary
-                      : AppColors.lightTextPrimary,
-                ),
-                children: const [
-                  TextSpan(text: 'Kicks'),
-                  TextSpan(
-                    text: 'Store',
-                    style: TextStyle(color: AppColors.primary),
+            Flexible(
+              child: RichText(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                text: TextSpan(
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
                   ),
-                ],
+                  children: const [
+                    TextSpan(text: 'Kicks'),
+                    TextSpan(
+                      text: 'Store',
+                      style: TextStyle(color: AppColors.primary),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -214,6 +426,9 @@ class HomeView extends GetView<HomeController> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
+                        controller: controller.searchController,
+                        onChanged: controller.onSearchChanged,
+                        textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
                           hintText: 'Cari Air Jordan, Ultraboost, 550...',
                           hintStyle: TextStyle(
@@ -226,10 +441,24 @@ class HomeView extends GetView<HomeController> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.tune_rounded, size: 20),
-                      color: AppColors.primary,
-                      onPressed: () {},
+                    Obx(
+                      () => controller.searchQuery.value.isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              tooltip: 'Hapus pencarian',
+                              icon: const Icon(Icons.close_rounded, size: 20),
+                              onPressed: controller.clearSearch,
+                            ),
+                    ),
+                    Obx(
+                      () => IconButton(
+                        tooltip: 'Filter dan urutkan',
+                        icon: const Icon(Icons.tune_rounded, size: 20),
+                        color: controller.sortBy.value == 'default'
+                            ? AppColors.primary
+                            : AppColors.success,
+                        onPressed: () => _showFilterSortBottomSheet(context),
+                      ),
                     ),
                   ],
                 ),
@@ -385,12 +614,33 @@ class HomeView extends GetView<HomeController> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Tidak ada produk di kategori ini',
+                            'Sepatu Tidak Ditemukan',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? AppColors.darkTextPrimary
+                                  : AppColors.lightTextPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Coba kata kunci lain atau ubah filter yang dipakai.',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               color: isDark
                                   ? AppColors.darkTextSecondary
                                   : AppColors.lightTextSecondary,
                             ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              FocusScope.of(context).unfocus();
+                              controller.resetFilters();
+                            },
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Reset Pencarian & Filter'),
                           ),
                         ],
                       ),
@@ -420,7 +670,8 @@ class HomeView extends GetView<HomeController> {
                         imageUrl: product.imageUrl,
                         isFavorite: isFav,
                         onTap: () => controller.openDetail(product),
-                        onAddToCart: () => controller.addToCart(product),
+                        onAddToCart: () =>
+                            _showQuickSizeBottomSheet(context, product),
                         onToggleFavorite: () =>
                             controller.toggleFavorite(product.id),
                       );

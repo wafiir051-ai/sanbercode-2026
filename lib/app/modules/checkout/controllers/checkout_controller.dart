@@ -73,8 +73,9 @@ class CheckoutController extends GetxController {
 
   int get subtotal => cart.subtotal;
   int get tax => cart.tax;
-  int get courierFee =>
-      cart.items.isEmpty ? 0 : courierOptions[selectedCourierIndex.value].cost;
+  int get courierFee => cart.selectedItems.isEmpty
+      ? 0
+      : courierOptions[selectedCourierIndex.value].cost;
   int get promoDiscount => discountAmount.value;
   int get grandTotal => max(0, subtotal + tax + courierFee - promoDiscount);
 
@@ -178,7 +179,7 @@ class CheckoutController extends GetxController {
   }
 
   Future<void> placeOrder() async {
-    if (isLoading.value || cart.items.isEmpty) return;
+    if (isLoading.value || cart.selectedItems.isEmpty) return;
     if (formKey.currentState != null && !formKey.currentState!.validate()) {
       return;
     }
@@ -205,7 +206,7 @@ class CheckoutController extends GetxController {
       notes: notesController.text.trim(),
       courier: courierOptions[selectedCourierIndex.value].name,
       paymentMethod: paymentMethods[selectedPaymentMethod.value],
-      items: cart.items
+      items: cart.selectedItems
           .map(
             (item) => OrderItemModel(
               productId: item.product.id,
@@ -241,7 +242,7 @@ class CheckoutController extends GetxController {
       return;
     }
 
-    await cart.clearCartAsync();
+    await cart.removeSelectedItemsAsync();
     _pendingOrderId = null;
 
     Get.offNamed(Routes.ORDERS);
