@@ -1,6 +1,6 @@
 # KicksStore (e_commerce_smk)
 
-Tugas Sesi 09: Firebase Authentication: Pendaftaran Akun, Login Pembeli, dan Manajemen Sesi Cloud Terintegrasi
+Tugas Sesi 10: Cloud Firestore Real-time: Penyimpanan Transaksi Pesanan Belanja dan Sinkronisasi Data Cloud Otomatis
 Bootcamp Flutter SMK (Sanbercode)
 
 - Nama: Waffir Hasan Alkamiil

@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:e_commerce_smk/app/core/network/firestore_error.dart';
+import 'package:e_commerce_smk/app/core/services/auth_service.dart';
 import 'package:e_commerce_smk/app/core/theme/app_colors.dart';
+import 'package:e_commerce_smk/app/data/models/order_model.dart';
 import 'package:e_commerce_smk/app/modules/cart/controllers/cart_controller.dart';
-import 'package:e_commerce_smk/app/modules/orders/controllers/orders_controller.dart';
 import 'package:e_commerce_smk/app/routes/app_pages.dart';
 import 'package:e_commerce_smk/app/utils/currency.dart';
 
@@ -36,6 +40,8 @@ class CheckoutController extends GetxController {
 
   final discountAmount = 0.obs;
   final appliedCouponCode = ''.obs;
+
+  String? _pendingOrderId;
 
   static const Map<String, int> coupons = {'SMKBISA': 25000, 'KICKS10': 25000};
 
@@ -164,63 +170,103 @@ class CheckoutController extends GetxController {
     couponController.clear();
   }
 
+  Future<void> saveOrder(OrderModel order) {
+    return FirebaseFirestore.instance
+        .collection('orders')
+        .doc(order.id)
+        .set(order.toMap());
+  }
+
   Future<void> placeOrder() async {
-    if (cart.items.isEmpty) return;
+    if (isLoading.value || cart.items.isEmpty) return;
     if (formKey.currentState != null && !formKey.currentState!.validate()) {
       return;
     }
 
+    final auth = AuthService.to;
+    final userId = auth.currentUserId.value;
+    if (userId.isEmpty) {
+      _showOrderError('Sesi login berakhir. Silakan masuk kembali.');
+      return;
+    }
+
     isLoading.value = true;
-    await Future.delayed(const Duration(seconds: 1));
+    final createdAt = DateTime.now();
+    final orderId = _pendingOrderId ??=
+        'ORD-${createdAt.millisecondsSinceEpoch}';
 
-    final orderId = 'KS-${DateTime.now().millisecondsSinceEpoch % 100000000}';
-    OrdersController.ensure().addOrder(
-      OrderRecord(
-        id: orderId,
-        createdAt: DateTime.now(),
-        itemCount: cart.totalItemCount,
-        total: grandTotal,
-        courier: courierOptions[selectedCourierIndex.value].name,
-        payment: paymentMethods[selectedPaymentMethod.value],
-        address: addressController.text.trim(),
-      ),
+    final order = OrderModel(
+      id: orderId,
+      userId: userId,
+      userEmail: auth.currentUserEmail.value,
+      recipientName: nameController.text.trim(),
+      recipientPhone: phoneController.text.trim(),
+      shippingAddress: addressController.text.trim(),
+      notes: notesController.text.trim(),
+      courier: courierOptions[selectedCourierIndex.value].name,
+      paymentMethod: paymentMethods[selectedPaymentMethod.value],
+      items: cart.items
+          .map(
+            (item) => OrderItemModel(
+              productId: item.product.id,
+              name: item.product.name,
+              imageUrl: item.product.imageUrl,
+              size: item.selectedSize,
+              price: item.product.price,
+              quantity: item.quantity,
+            ),
+          )
+          .toList(),
+      subtotal: subtotal,
+      tax: tax,
+      courierFee: courierFee,
+      discount: promoDiscount,
+      couponCode: appliedCouponCode.value,
+      grandTotal: grandTotal,
+      status: 'Selesai',
+      createdAt: createdAt,
     );
+
+    try {
+      await saveOrder(order).timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      isLoading.value = false;
+      _showOrderError(
+        'Server belum merespons. Periksa internet, lalu coba lagi.',
+      );
+      return;
+    } catch (e) {
+      isLoading.value = false;
+      _showOrderError(mapFirestoreError(e));
+      return;
+    }
+
     await cart.clearCartAsync();
-    isLoading.value = false;
+    _pendingOrderId = null;
 
-    await Get.dialog(
-      AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Column(
-          children: [
-            Icon(
-              Icons.check_circle_rounded,
-              size: 64,
-              color: AppColors.success,
-            ),
-            SizedBox(height: 12),
-            Text('Pesanan Sukses!'),
-          ],
-        ),
-        content: Text(
-          'Pesanan $orderId berhasil dibuat. Terima kasih sudah berbelanja di KicksStore.',
-          textAlign: TextAlign.center,
-        ),
-        actions: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Get.back(),
-              child: const Text('Lihat Pesanan'),
-            ),
-          ),
-        ],
-      ),
-      barrierDismissible: false,
+    Get.offNamed(Routes.ORDERS);
+    Get.snackbar(
+      'Pesanan Berhasil Disimpan 🎉',
+      'Pesanan $orderId tersimpan di cloud.',
+      snackPosition: SnackPosition.TOP,
+      backgroundColor: AppColors.success,
+      colorText: Colors.white,
+      margin: const EdgeInsets.all(16),
+      borderRadius: 12,
+      icon: const Icon(Icons.check_circle_rounded, color: Colors.white),
     );
-    Get.offNamedUntil(
-      Routes.ORDERS,
-      (route) => route.settings.name == Routes.HOME,
+  }
+
+  void _showOrderError(String message) {
+    Get.snackbar(
+      'Pesanan Gagal Disimpan',
+      message,
+      snackPosition: SnackPosition.TOP,
+      backgroundColor: AppColors.error,
+      colorText: Colors.white,
+      margin: const EdgeInsets.all(16),
+      borderRadius: 12,
+      icon: const Icon(Icons.error_outline_rounded, color: Colors.white),
     );
   }
 }

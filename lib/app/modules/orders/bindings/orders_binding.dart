@@ -5,6 +5,6 @@ import 'package:e_commerce_smk/app/modules/orders/controllers/orders_controller.
 class OrdersBinding extends Bindings {
   @override
   void dependencies() {
-    OrdersController.ensure();
+    Get.lazyPut<OrdersController>(() => OrdersController());
   }
 }
