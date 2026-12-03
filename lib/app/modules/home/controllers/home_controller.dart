@@ -122,7 +122,21 @@ class HomeController extends GetxController {
         }
       case Failure(error: final error):
         errorMessage.value = error;
-        if (products.isEmpty) products.assignAll(_fallbackProducts);
+        if (products.isNotEmpty) {
+          Get.snackbar(
+            'Mode Offline',
+            'Koneksi ke server terputus. Menampilkan data produk terakhir.',
+            snackPosition: SnackPosition.BOTTOM,
+            duration: const Duration(seconds: 2),
+            backgroundColor: const Color(0xFFEF4444),
+            colorText: Colors.white,
+            margin: const EdgeInsets.all(16),
+            borderRadius: 12,
+            icon: const Icon(Icons.cloud_off_rounded, color: Colors.white),
+          );
+        } else {
+          products.assignAll(_fallbackProducts);
+        }
     }
     isLoading.value = false;
   }
