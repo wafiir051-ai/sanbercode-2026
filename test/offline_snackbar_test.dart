@@ -13,9 +13,6 @@ class _OfflineRepository implements ProductRepository {
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
-
-  @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 void main() {
